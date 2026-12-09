@@ -1,0 +1,180 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DupeHawk</title>
+<style>
+  :root {
+    --bg: #14161a; --panel: #1c1f25; --line: #2d323b;
+    --text: #e8eaed; --muted: #a3aab5; --accent: #f0a24b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline;
+    padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  h1 { font-size: 16px; margin: 0; letter-spacing: .02em; }
+  .stats { color: var(--muted); }
+  .stats b { color: var(--text); font-weight: 600; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 16px 20px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 10px; }
+  nav.crumbs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+  nav.crumbs button { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 2px 4px; font: inherit; border-radius: 4px; }
+  nav.crumbs button:last-child { color: var(--text); cursor: default; }
+  nav.crumbs span { color: var(--muted); }
+  button:focus-visible, .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #map { position: relative; height: 62vh; min-height: 360px; border-radius: 6px; overflow: hidden; }
+  .tile { position: absolute; padding: 6px 8px; overflow: hidden; color: #101215;
+    border: 1px solid var(--panel); cursor: pointer; font-size: 12px; line-height: 1.3; }
+  .tile.files { cursor: default; }
+  .tile .n { font-weight: 600; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+  .tile .s { opacity: .85; }
+  .tile:hover { filter: brightness(1.12); }
+  ol { list-style: none; margin: 0; padding: 0; max-height: 62vh; overflow: auto; }
+  li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+  li .p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+  li .z { color: var(--muted); white-space: nowrap; }
+  .err { color: #ff8a80; padding: 20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>DupeHawk</h1>
+  <div class="stats" id="stats">Loadingâ€¦</div>
+</header>
+<main>
+  <section>
+    <h2>Folder sizes</h2>
+    <nav class="crumbs" id="crumbs" aria-label="Path"></nav>
+    <div id="map" role="list"></div>
+  </section>
+  <section>
+    <h2>Largest files</h2>
+    <ol id="big"></ol>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const fmt = b => {
+  const u = ['B','KB','MB','GB','TB']; let i = 0, v = b;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return v.toFixed(i ? 1 : 0) + ' ' + u[i];
+};
+const num = n => n.toLocaleString();
+const get = async url => {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url + ' ' + r.status);
+  return r.json();
+};
+
+// Squarified treemap (Bruls, Huizing, van Wijk).
+function squarify(items, x, y, w, h) {
+  const total = items.reduce((a, b) => a + b.size, 0);
+  if (!total) return [];
+  const scale = (w * h) / total;
+  const nodes = items.map(i => ({ ...i, area: i.size * scale }));
+  const out = [];
+  let rest = nodes;
+  while (rest.length) {
+    const side = Math.min(w, h);
+    let row = [], sum = 0, best = Infinity;
+    for (const n of rest) {
+      const s2 = sum + n.area;
+      const worst = Math.max(...[...row, n].map(r => {
+        const rr = r.area;
+        return Math.max((side * side * rr) / (s2 * s2), (s2 * s2) / (side * side * rr));
+      }));
+      if (row.length && worst > best) break;
+      row.push(n); sum = s2; best = worst;
+    }
+    rest = rest.slice(row.length);
+    const thick = sum / side;
+    let off = 0;
+    for (const n of row) {
+      const len = n.area / thick;
+      if (w >= h) out.push({ ...n, x, y: y + off, w: thick, h: len });
+      else out.push({ ...n, x: x + off, y, w: len, h: thick });
+      off += len;
+    }
+    if (w >= h) { x += thick; w -= thick; } else { y += thick; h -= thick; }
+  }
+  return out;
+}
+
+let current = null, root = null;
+
+function color(i, files) {
+  if (files) return 'hsl(215 12% 60%)';
+  return `hsl(${(i * 47 + 20) % 360} 55% 62%)`;
+}
+
+function render(view) {
+  current = view;
+  const parts = [];
+  const sep = view.path.includes('\\') ? '\\' : '/';
+  const segs = view.path.split(sep).filter(Boolean);
+  const rootSegs = root.split(sep).filter(Boolean);
+  const crumbs = $('crumbs'); crumbs.innerHTML = '';
+  segs.forEach((s, i) => {
+    if (i < rootSegs.length - 1) return;
+    const target = (view.path.startsWith(sep) ? sep : '') + segs.slice(0, i + 1).join(sep) + (i === 0 && sep === '\\' ? sep : '');
+    const b = document.createElement('button');
+    b.textContent = s;
+    if (i === segs.length - 1) b.setAttribute('aria-current', 'page');
+    else b.onclick = () => open(target);
+    if (crumbs.children.length) { const sp = document.createElement('span'); sp.textContent = 'â€º'; crumbs.append(sp); }
+    crumbs.append(b);
+  });
+
+  const map = $('map'); map.innerHTML = '';
+  const W = map.clientWidth, H = map.clientHeight;
+  const tiles = squarify(view.entries.filter(e => e.size > 0), 0, 0, W, H);
+  tiles.forEach((t, i) => {
+    const d = document.createElement('div');
+    d.className = 'tile' + (t.is_dir ? '' : ' files');
+    d.setAttribute('role', 'listitem');
+    d.style.cssText = `left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px;background:${color(i, !t.is_dir)}`;
+    const pct = ((t.size / view.size) * 100).toFixed(1);
+    d.title = `${t.name}\n${fmt(t.size)} (${pct}%) Â· ${num(t.files)} files`;
+    if (t.w > 60 && t.h > 34) {
+      d.innerHTML = `<div class="n"></div><div class="s">${fmt(t.size)} Â· ${pct}%</div>`;
+      d.firstChild.textContent = t.name;
+    }
+    if (t.is_dir) {
+      d.tabIndex = 0;
+      d.onclick = () => open(t.path);
+      d.onkeydown = e => { if (e.key === 'Enter') open(t.path); };
+    }
+    map.append(d);
+  });
+}
+
+async function open(path) {
+  try {
+    render(await get('/api/dir?path=' + encodeURIComponent(path)));
+  } catch (e) { $('map').innerHTML = '<div class="err">' + e.message + '</div>'; }
+}
+
+(async () => {
+  try {
+    const s = await get('/api/summary');
+    root = s.root;
+    $('stats').innerHTML = `<b>${fmt(s.size)}</b> in <b>${num(s.files)}</b> files, <b>${num(s.dirs)}</b> folders Â· scanned in <b>${(s.elapsed_ms / 1000).toFixed(2)}s</b>` + (s.errors ? ` Â· ${num(s.errors)} unreadable` : '');
+    const big = $('big');
+    s.biggest.forEach(f => {
+      const li = document.createElement('li');
+      li.innerHTML = '<span class="p"></span><span class="z"></span>';
+      li.firstChild.textContent = f.path; li.firstChild.title = f.path;
+      li.lastChild.textContent = fmt(f.size);
+      big.append(li);
+    });
+    await open(root);
+    addEventListener('resize', () => current && render(current));
+  } catch (e) { $('stats').textContent = 'Failed to load: ' + e.message; }
+})();
+</script>
+</body>
+</html>
