@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DupeHawk: find duplicate files and keep one</title>
 <meta name="description" content="DupeHawk is a free, open-source Windows tool that finds byte-for-byte identical files and moves the extras to the Recycle Bin. It runs on your PC and uploads nothing.">
-<link rel="icon" href="data:,">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#f3eee4">
 <style>
   /* Direction (draft, no DESIGN.md yet):
      paper + ink + one rust accent. Serif headings give the field-guide/specimen-plate voice
@@ -38,7 +41,8 @@
   /* header */
   header.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
     gap: 4px 24px; padding-top: 18px; padding-bottom: 18px; }
-  .brand { font: 700 1.5rem/1 var(--serif); text-decoration: none; padding: 10px 0; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font: 700 1.5rem/1 var(--serif); text-decoration: none; padding: 8px 0; }
+  .brand img { display: block; }
   nav.main { display: flex; flex-wrap: wrap; gap: 0 6px; }
   nav.main a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; text-decoration: none; }
   nav.main a:hover { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 6px; }
@@ -146,7 +150,7 @@
 
 <div class="wrap">
   <header class="top">
-    <a class="brand" href="#top">DupeHawk</a>
+    <a class="brand" href="#top"><img src="assets/logo.svg" width="36" height="36" alt="">DupeHawk</a>
     <nav class="main" aria-label="Page sections">
       <a href="#how">How it works</a>
       <a href="#safety">Safety</a>

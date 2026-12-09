@@ -1,9 +1,10 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DupeHawk</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%23b4390a'/%3E%3Cg transform='translate(4 3) scale(.9)'%3E%3Cpath fill='%23f3eee4' d='M44 19 C38 7 21 7 13 20 C7 29 6 41 6 55 L14 48 L18 59 L26 48 L32 59 L37 44 C41 40 44 36 44 31 Z'/%3E%3Cpath fill='%23f3eee4' d='M43 19 C54 17 61 24 60 37 C57 31 52 30 43 31 Z'/%3E%3Cpath fill='%231c1a17' d='M28 25 L42 20.5 L42 25.5 C37 29 32 28 28 25 Z'/%3E%3C/g%3E%3C/svg%3E">
 <style>
   :root {
     --bg: #14161a; --panel: #1c1f25; --line: #2d323b;
@@ -14,7 +15,7 @@
     font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
   header { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline;
     padding: 14px 20px; border-bottom: 1px solid var(--line); }
-  h1 { font-size: 16px; margin: 0; letter-spacing: .02em; }
+  h1 { display: flex; align-items: center; gap: 8px; font-size: 16px; margin: 0; letter-spacing: .02em; }
   .stats { color: var(--muted); }
   .stats b { color: var(--text); font-weight: 600; }
   .tabs { display: flex; gap: 4px; padding: 10px 20px 0; border-bottom: 1px solid var(--line); }
@@ -76,7 +77,7 @@
 </head>
 <body>
 <header>
-  <h1>DupeHawk</h1>
+  <h1><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%23b4390a'/%3E%3Cg transform='translate(4 3) scale(.9)'%3E%3Cpath fill='%23f3eee4' d='M44 19 C38 7 21 7 13 20 C7 29 6 41 6 55 L14 48 L18 59 L26 48 L32 59 L37 44 C41 40 44 36 44 31 Z'/%3E%3Cpath fill='%23f3eee4' d='M43 19 C54 17 61 24 60 37 C57 31 52 30 43 31 Z'/%3E%3Cpath fill='%231c1a17' d='M28 25 L42 20.5 L42 25.5 C37 29 32 28 28 25 Z'/%3E%3C/g%3E%3C/svg%3E" width="22" height="22" alt="">DupeHawk</h1>
   <div class="stats" id="stats">Loading…</div>
 </header>
 <div class="tabs" role="tablist">
