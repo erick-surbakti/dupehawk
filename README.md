@@ -39,6 +39,12 @@ unless you pass `--no-open`. Files smaller than `--min-size` (default 1048576 by
 are ignored by the duplicate finder. Pass `--min-size 1` to include everything, at the cost
 of a much slower search on big folders.
 
+## Cloud files (OneDrive and similar)
+
+Files that exist only in the cloud are detected and **never opened**, so DupeHawk cannot make
+your cloud client download them. They also take no space on your disk, so they are left out
+of the totals. The header tells you how many were skipped.
+
 ## Known limitations
 
 - The duplicate search starts when you open the Duplicates tab. It shows live progress, but
@@ -57,6 +63,14 @@ You need a recent stable Rust toolchain.
 cargo build --release
 ./target/release/dupehawk <path>
 ```
+
+## Releases and website
+
+- Push a tag such as `v0.1.0` and `.github/workflows/release.yml` builds the Windows binary,
+  zips it with the README and license, adds a SHA-256 checksum, and publishes it on GitHub
+  Releases.
+- `site/` is the static landing page (plain HTML and CSS, no build step). To host it on Vercel,
+  import this repository and set the Root Directory to `site`.
 
 ## License
 

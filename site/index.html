@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DupeHawk: find duplicate files and keep one</title>
+<meta name="description" content="DupeHawk is a free, open-source Windows tool that finds byte-for-byte identical files and moves the extras to the Recycle Bin. It runs on your PC and uploads nothing.">
+<link rel="icon" href="data:,">
+<style>
+  /* Direction (draft, no DESIGN.md yet):
+     paper + ink + one rust accent. Serif headings give the field-guide/specimen-plate voice
+     that fits a tool named after a bird of prey. System fonts only: no font requests, no tracking.
+     Identity motif: numbered "Fig." captions and thin rules. */
+  :root {
+    --paper: #f3eee4;
+    --paper-deep: #e8e1d2;
+    --ink: #1c1a17;
+    --muted: #675f53;      /* 5.2:1 on paper */
+    --accent: #b4390a;     /* 5.1:1 on paper, paper on accent also 5.1:1 */
+    --on-ink: #d9d2c3;     /* 11:1 on ink */
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, "Courier New", monospace;
+    --pad: clamp(20px, 5vw, 56px);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 1.0625rem/1.6 var(--sans); }
+  a, button, summary { cursor: pointer; }
+  a { color: inherit; }
+  a:focus-visible, .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 var(--pad); }
+  h1, h2, h3 { font-family: var(--serif); font-weight: 700; line-height: 1.08; margin: 0; letter-spacing: -0.01em; }
+  p { margin: 0; }
+  code, pre, .mono { font-family: var(--mono); }
+
+  /* header */
+  header.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 4px 24px; padding-top: 18px; padding-bottom: 18px; }
+  .brand { font: 700 1.5rem/1 var(--serif); text-decoration: none; padding: 10px 0; }
+  nav.main { display: flex; flex-wrap: wrap; gap: 0 6px; }
+  nav.main a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; text-decoration: none; }
+  nav.main a:hover { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 6px; }
+
+  /* buttons */
+  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px;
+    font: 600 1rem var(--sans); text-decoration: none; border: 2px solid var(--ink); border-radius: 3px; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--paper); }
+  .btn.primary:hover { background: #962f07; border-color: #962f07; }
+  .btn.plain:hover { background: var(--ink); color: var(--paper); }
+  .btn:active { transform: translateY(1px); }
+
+  /* hero */
+  .hero { display: grid; grid-template-columns: minmax(0, 9fr) minmax(0, 14fr); gap: clamp(28px, 5vw, 64px);
+    align-items: center; padding-top: clamp(28px, 6vw, 72px); padding-bottom: clamp(48px, 8vw, 104px); }
+  .hero h1 { font-size: clamp(2.7rem, 6.2vw, 4.9rem); }
+  .hero h1 em { font-style: normal; color: var(--accent); }
+  .hero .lede { margin-top: 22px; font-size: 1.1875rem; max-width: 34ch; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+  .fine { margin-top: 16px; color: var(--muted); font-size: .9375rem; }
+  figure { margin: 0; }
+  figcaption { margin-top: 12px; color: var(--muted); font: italic .9375rem/1.5 var(--serif); max-width: 62ch; }
+  figcaption b { font-style: normal; font-weight: 700; color: inherit; letter-spacing: .02em; }
+  /* The one hard shadow on the page: it lifts the product shot like a plate on a page. */
+  .plate img { display: block; width: 100%; height: auto; border: 1px solid var(--ink); box-shadow: 8px 8px 0 var(--ink); }
+
+  /* map band */
+  .band { background: var(--ink); color: var(--on-ink); padding: clamp(48px, 8vw, 96px) 0; }
+  .band .grid { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: clamp(28px, 5vw, 64px); align-items: end; }
+  .band h2 { font-size: clamp(2rem, 4vw, 3rem); color: var(--paper); }
+  .band p { margin-top: 18px; max-width: 40ch; }
+  .band figcaption { color: #b9b1a1; }
+  .band img { display: block; width: 100%; height: auto; border: 1px solid #5b554a; }
+
+  /* how */
+  section.how { padding: clamp(56px, 9vw, 120px) 0; }
+  .split { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: clamp(28px, 5vw, 64px); }
+  .split > h2 { font-size: clamp(2rem, 4vw, 3rem); align-self: start; }
+  @media (min-width: 861px) { .split > h2 { position: sticky; top: 24px; } }
+  dl { margin: 0; }
+  .step { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 6px 24px; padding: 22px 0; border-top: 1px solid var(--ink); }
+  .step:last-child { border-bottom: 1px solid var(--ink); }
+  .step dt { font: 600 .9375rem var(--mono); }
+  .step dd { margin: 0; }
+  .note { margin-top: 22px; color: var(--muted); }
+
+  /* safety */
+  section.safety { background: var(--paper-deep); padding: clamp(56px, 9vw, 120px) 0; }
+  .safety h2 { font-size: clamp(2rem, 4vw, 3rem); max-width: 16ch; }
+  .lead-claim { margin-top: 36px; font: 700 clamp(1.6rem, 3.2vw, 2.5rem)/1.2 var(--serif); max-width: 24ch; }
+  .lead-claim span { display: block; margin-top: 14px; font: 400 1.0625rem/1.6 var(--sans); max-width: 52ch; }
+  .rules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(24px, 5vw, 64px); margin-top: 44px; }
+  .rule { padding: 20px 0 24px; border-top: 1px solid var(--ink); }
+  .rule h3 { font-size: 1.375rem; margin-bottom: 8px; }
+
+  /* measured */
+  section.measured { padding: clamp(56px, 9vw, 120px) 0; }
+  .measured h2 { font-size: clamp(2rem, 4vw, 3rem); }
+  .measured .intro { margin-top: 18px; max-width: 60ch; }
+  .table-wrap { margin-top: 28px; overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 520px; font-variant-numeric: tabular-nums; }
+  caption { text-align: left; padding-bottom: 10px; color: var(--muted); font: italic .9375rem var(--serif); }
+  th, td { text-align: left; padding: 14px 16px 14px 0; border-top: 1px solid var(--ink); vertical-align: top; }
+  tr:last-child th, tr:last-child td { border-bottom: 1px solid var(--ink); }
+  th { font-weight: 600; }
+  td.num { font-family: var(--mono); white-space: nowrap; }
+
+  /* install */
+  section.install { background: var(--ink); color: var(--on-ink); padding: clamp(56px, 9vw, 120px) 0; }
+  .install h2 { color: var(--paper); font-size: clamp(2rem, 4vw, 3rem); }
+  .install h3 { font: 700 1.25rem var(--serif); color: var(--paper); margin-bottom: 10px; }
+  .install .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(24px, 5vw, 64px); margin-top: 36px; }
+  pre { margin: 14px 0 0; padding: 16px 18px; background: #0f0e0c; border: 1px solid #3d382f; border-radius: 3px;
+    overflow-x: auto; font-size: .9375rem; line-height: 1.7; color: #efe9dc; }
+  .install p + p { margin-top: 12px; }
+  .install a { color: #f0b48f; }
+  .install .btn.primary { margin-top: 18px; }
+  .install .fine { color: #b9b1a1; }
+
+  footer.foot { padding: 32px 0 48px; color: var(--muted); font-size: .9375rem; }
+  footer.foot .wrap { display: flex; flex-wrap: wrap; gap: 8px 28px; justify-content: space-between; }
+  footer.foot a { display: inline-block; padding: 10px 0; }
+
+  /* Grid items must be allowed to shrink, or a long code line widens the whole page. */
+  .hero > *, .band .grid > *, .split > *, .rules > *, .install .cols > * { min-width: 0; }
+
+  @media (max-width: 860px) {
+    .hero, .band .grid, .split, .rules, .install .cols, .step { grid-template-columns: minmax(0, 1fr); }
+    .plate img { box-shadow: 5px 5px 0 var(--ink); }
+  }
+
+  /* Table rows become stacked entries on narrow screens instead of scrolling sideways. */
+  @media (max-width: 640px) {
+    table { min-width: 0; }
+    table, tbody, tr, th, td, caption { display: block; }
+    tr { padding: 14px 0; border-top: 1px solid var(--ink); }
+    tr:last-child { border-bottom: 1px solid var(--ink); }
+    th, td { border: 0 !important; padding: 2px 0; }
+    td.num { color: var(--muted); }
+    td.num:empty { display: none; }
+  }
+</style>
+</head>
+<body id="top">
+
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="#top">DupeHawk</a>
+    <nav class="main" aria-label="Page sections">
+      <a href="#how">How it works</a>
+      <a href="#safety">Safety</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/erick-surbakti/dupehawk">GitHub</a>
+    </nav>
+  </header>
+</div>
+
+<main>
+  <div class="wrap">
+    <section class="hero" aria-labelledby="h1">
+      <div>
+        <h1 id="h1">Find the copies. Keep <em>one</em>.</h1>
+        <p class="lede">DupeHawk scans a folder for files that are byte-for-byte identical, then moves the extras to the Recycle Bin. It runs on your PC and uploads nothing.</p>
+        <div class="actions">
+          <a class="btn primary" href="https://github.com/erick-surbakti/dupehawk/releases/latest">Download for Windows</a>
+          <a class="btn plain" href="https://github.com/erick-surbakti/dupehawk">Read the source</a>
+        </div>
+        <p class="fine">Free and open source (MIT). Built and tested on Windows 11.</p>
+      </div>
+      <figure class="plate">
+        <img src="assets/duplicates.png" width="1360" height="900" fetchpriority="high"
+             alt="The DupeHawk Duplicates tab. A summary reads 10 groups, 14 extra copies, 251.0 MB reclaimable. Below it, groups of identical files list each path with its date. In every group one file is marked keep and the others are struck through and marked Recycle Bin.">
+        <figcaption><b>Fig. 1.</b> The Duplicates tab on a sample folder of generated files, with the rule “keep the oldest” applied. One copy per group stays. The rest are marked for the Recycle Bin and nothing moves until you confirm.</figcaption>
+      </figure>
+    </section>
+  </div>
+
+  <section class="band" aria-labelledby="map-h">
+    <div class="wrap grid">
+      <div>
+        <h2 id="map-h">First, see where the space went.</h2>
+        <p>Every scan opens on a treemap of the folder, sized by how much each subfolder holds. Click a block to go inside. The list beside it shows the 100 largest files.</p>
+      </div>
+      <figure>
+        <img src="assets/folders.png" width="1360" height="860" loading="lazy"
+             alt="The DupeHawk Folders tab showing a treemap of a sample folder. Downloads and Videos are the two largest blocks, followed by Backup, Photos and Documents. A list of the largest files sits on the right.">
+        <figcaption><b>Fig. 2.</b> The folder view of the same sample folder.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="how" id="how" aria-labelledby="how-h">
+    <div class="wrap split">
+      <h2 id="how-h">How it decides two files are the same</h2>
+      <div>
+        <dl>
+          <div class="step">
+            <dt>size</dt>
+            <dd>Files with a size no other file shares are dropped without being opened.</dd>
+          </div>
+          <div class="step">
+            <dt>first 64 KiB</dt>
+            <dd>The rest are hashed on their first 64 KiB. Files that already differ are dropped.</dd>
+          </div>
+          <div class="step">
+            <dt>BLAKE3</dt>
+            <dd>What is left is hashed in full with BLAKE3. Matching hashes form a group.</dd>
+          </div>
+          <div class="step">
+            <dt>byte for byte</dt>
+            <dd>Right before a file is moved, it is compared with the copy you keep, one byte at a time. If it changed since the scan, it is skipped.</dd>
+          </div>
+        </dl>
+        <p class="note">Files under 1 MiB are ignored by default, because they free little space and slow the search. Pass <code>--min-size 1</code> to include everything.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="safety" id="safety" aria-labelledby="safety-h">
+    <div class="wrap">
+      <h2 id="safety-h">What it will never do</h2>
+      <p class="lead-claim">Delete anything for good.
+        <span>Files go to the Recycle Bin, so you can restore them. DupeHawk has no permanent-delete option.</span>
+      </p>
+      <div class="rules">
+        <div class="rule">
+          <h3>Remove the last copy</h3>
+          <p>One file in every group stays. The server rejects any request that tries to remove the copy marked to keep.</p>
+        </div>
+        <div class="rule">
+          <h3>Open your cloud files</h3>
+          <p>OneDrive-style placeholders are detected and never opened, so nothing gets downloaded. They take no space on disk, so they are left out of the totals.</p>
+        </div>
+        <div class="rule">
+          <h3>Leave your PC</h3>
+          <p>The interface is served on 127.0.0.1 only. There is no account and nothing is uploaded.</p>
+        </div>
+        <div class="rule">
+          <h3>Take orders from other websites</h3>
+          <p>Changes need a random token that only the page DupeHawk serves knows, and requests with a foreign Host header are rejected.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="measured" id="measured" aria-labelledby="measured-h">
+    <div class="wrap">
+      <h2 id="measured-h">Numbers, with the conditions</h2>
+      <p class="intro">One run on the author’s PC (NVMe SSD, Windows 11, Windows Defender on), over a user profile folder. It is a single run, not a benchmark suite. Your disk and antivirus will change these numbers.</p>
+      <div class="table-wrap">
+        <table>
+          <caption>Table 1. One scan and one duplicate search.</caption>
+          <tbody>
+            <tr><th scope="row">Scan</th><td>407,235 files, 41.5 GB</td><td class="num">49.8 s</td></tr>
+            <tr><th scope="row">Cloud-only files skipped, never opened</th><td>189,985 files, 3.6 GB</td><td class="num">n/a</td></tr>
+            <tr><th scope="row">Duplicate search</th><td>1,329 candidates of 1 MiB or more, 8.1 GB hashed in full</td><td class="num">38.2 s</td></tr>
+            <tr><th scope="row">Result</th><td>396 groups, 628 extra copies, 4.3 GB reclaimable</td><td class="num"></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="install" id="install" aria-labelledby="install-h">
+    <div class="wrap">
+      <h2 id="install-h">Install</h2>
+      <div class="cols">
+        <div>
+          <h3>Download the build</h3>
+          <p>Get the zip from the latest release, unzip it, and point it at a folder:</p>
+          <pre tabindex="0"><code>dupehawk.exe D:\Photos</code></pre>
+          <p>Your browser opens on <code>http://127.0.0.1:7878</code>.</p>
+          <a class="btn primary" href="https://github.com/erick-surbakti/dupehawk/releases/latest">Download for Windows</a>
+          <p class="fine">The binary is not code-signed, so Windows SmartScreen may warn you. Each release lists a SHA-256 checksum you can compare.</p>
+        </div>
+        <div>
+          <h3>Or build it yourself</h3>
+          <p>You need a recent stable Rust toolchain.</p>
+          <pre tabindex="0"><code>git clone https://github.com/erick-surbakti/dupehawk
+cd dupehawk
+cargo build --release
+target\release\dupehawk.exe D:\Photos</code></pre>
+          <p class="fine">Options: <code>--port</code>, <code>--min-size</code>, <code>--no-open</code>. Run <code>dupehawk --help</code> for details.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>DupeHawk is MIT licensed.</span>
+    <span><a href="https://github.com/erick-surbakti/dupehawk">Source</a> · <a href="https://github.com/erick-surbakti/dupehawk/issues">Report an issue</a></span>
+  </div>
+</footer>
+
+</body>
+</html>

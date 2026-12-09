@@ -7,6 +7,23 @@ use std::time::{Duration, Instant};
 
 const TOP_FILES: usize = 100;
 
+/// True for OneDrive-style placeholders whose data is not stored on this PC.
+/// Reading such a file makes Windows download it, so it must never be opened,
+/// and it takes no space on disk, so it must not count as used space.
+#[cfg(windows)]
+fn is_cloud_only(md: &std::fs::Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    const OFFLINE: u32 = 0x1000;
+    const RECALL_ON_OPEN: u32 = 0x4_0000;
+    const RECALL_ON_DATA_ACCESS: u32 = 0x40_0000;
+    md.file_attributes() & (OFFLINE | RECALL_ON_OPEN | RECALL_ON_DATA_ACCESS) != 0
+}
+
+#[cfg(not(windows))]
+fn is_cloud_only(_md: &std::fs::Metadata) -> bool {
+    false
+}
+
 #[derive(Default)]
 struct DirInfo {
     direct_size: u64,
@@ -28,6 +45,8 @@ pub struct Scan {
     pub biggest: Vec<BigFile>,
     pub elapsed: Duration,
     pub errors: u64,
+    pub cloud_files: u64,
+    pub cloud_bytes: u64,
     /// Files that share their size with at least one other file.
     pub candidates: HashMap<u64, Vec<PathBuf>>,
 }
@@ -56,6 +75,8 @@ pub struct Summary {
     pub files: u64,
     pub dirs: u64,
     pub errors: u64,
+    pub cloud_files: u64,
+    pub cloud_bytes: u64,
     pub elapsed_ms: u128,
     pub biggest: Vec<BigFile>,
 }
@@ -66,6 +87,8 @@ pub fn scan(root: &Path, min_size: u64) -> Scan {
     let mut dirs: HashMap<PathBuf, DirInfo> = HashMap::new();
     let mut heap: BinaryHeap<Reverse<(u64, PathBuf)>> = BinaryHeap::new();
     let mut errors = 0u64;
+    let mut cloud_files = 0u64;
+    let mut cloud_bytes = 0u64;
 
     dirs.entry(root.to_path_buf()).or_default();
 
@@ -92,6 +115,11 @@ pub fn scan(root: &Path, min_size: u64) -> Scan {
             }
         } else if ft.is_file() {
             let size = match entry.metadata() {
+                Ok(m) if is_cloud_only(&m) => {
+                    cloud_files += 1;
+                    cloud_bytes += m.len();
+                    continue;
+                }
                 Ok(m) => m.len(),
                 Err(_) => {
                     errors += 1;
@@ -135,6 +163,8 @@ pub fn scan(root: &Path, min_size: u64) -> Scan {
         biggest,
         elapsed: start.elapsed(),
         errors,
+        cloud_files,
+        cloud_bytes,
         candidates,
     }
 }
@@ -176,6 +206,8 @@ impl Scan {
             files: root.total_files,
             dirs: self.dirs.len() as u64,
             errors: self.errors,
+            cloud_files: self.cloud_files,
+            cloud_bytes: self.cloud_bytes,
             elapsed_ms: self.elapsed.as_millis(),
             biggest: self.biggest.clone(),
         }

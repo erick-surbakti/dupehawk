@@ -215,6 +215,13 @@ async fn main() {
         result.elapsed.as_secs_f64(),
         sum.errors
     );
+    if sum.cloud_files > 0 {
+        eprintln!(
+            "Skipped {} cloud-only files ({} not stored on this PC). They are never opened, so nothing is downloaded.",
+            sum.cloud_files,
+            human(sum.cloud_bytes)
+        );
+    }
 
     let addr = format!("127.0.0.1:{}", args.port);
     let app = Arc::new(App {

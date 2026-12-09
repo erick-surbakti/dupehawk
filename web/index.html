@@ -396,6 +396,19 @@ $('go').onclick = () => {
 $('no').onclick = () => { $('confirm').hidden = true; };
 $('yes').onclick = () => send(false);
 
+/* ---------- deep link: #duplicates or #duplicates?rule=oldest ---------- */
+function applyHash() {
+  const [tab, query] = location.hash.slice(1).split('?');
+  if (tab !== 'duplicates') return;
+  showTab('dupes');
+  const rule = new URLSearchParams(query || '').get('rule');
+  if (rule && ['oldest', 'newest', 'short'].includes(rule)) {
+    const wait = setInterval(() => {
+      if (!$('d-main').hidden) { clearInterval(wait); $('rule').value = rule; applyRule(); }
+    }, 100);
+  }
+}
+
 /* ---------- boot ---------- */
 (async () => {
   try {
@@ -405,6 +418,9 @@ $('yes').onclick = () => send(false);
     const b = t => { const x = document.createElement('b'); x.textContent = t; return x; };
     $('stats').append(b(fmt(s.size)), ' in ', b(num(s.files)), ' files, ', b(num(s.dirs)), ' folders · scanned in ',
       b((s.elapsed_ms / 1000).toFixed(2) + 's'), s.errors ? ` · ${num(s.errors)} unreadable` : '');
+    if (s.cloud_files) {
+      $('stats').append(` · ${num(s.cloud_files)} cloud-only files (${fmt(s.cloud_bytes)}) left out, they are not stored on this PC`);
+    }
     const big = $('big');
     s.biggest.forEach(f => {
       const li = el('li', 'f');
@@ -413,6 +429,7 @@ $('yes').onclick = () => send(false);
       big.append(li);
     });
     await open(root);
+    applyHash();
     addEventListener('resize', () => { if (current && !$('view-folders').hidden) render(current); });
   } catch (e) { $('stats').textContent = 'Failed to load: ' + e.message; }
 })();
