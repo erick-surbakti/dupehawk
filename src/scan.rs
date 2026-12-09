@@ -28,6 +28,8 @@ pub struct Scan {
     pub biggest: Vec<BigFile>,
     pub elapsed: Duration,
     pub errors: u64,
+    /// Files that share their size with at least one other file.
+    pub candidates: HashMap<u64, Vec<PathBuf>>,
 }
 
 #[derive(Serialize)]
@@ -58,8 +60,9 @@ pub struct Summary {
     pub biggest: Vec<BigFile>,
 }
 
-pub fn scan(root: &Path) -> Scan {
+pub fn scan(root: &Path, min_size: u64) -> Scan {
     let start = Instant::now();
+    let mut candidates: HashMap<u64, Vec<PathBuf>> = HashMap::new();
     let mut dirs: HashMap<PathBuf, DirInfo> = HashMap::new();
     let mut heap: BinaryHeap<Reverse<(u64, PathBuf)>> = BinaryHeap::new();
     let mut errors = 0u64;
@@ -95,6 +98,9 @@ pub fn scan(root: &Path) -> Scan {
                     continue;
                 }
             };
+            if size >= min_size {
+                candidates.entry(size).or_default().push(path.clone());
+            }
             if let Some(parent) = path.parent() {
                 let d = dirs.entry(parent.to_path_buf()).or_default();
                 d.direct_size += size;
@@ -112,6 +118,7 @@ pub fn scan(root: &Path) -> Scan {
     }
 
     roll_up(&mut dirs, root);
+    candidates.retain(|_, v| v.len() > 1);
 
     let mut biggest: Vec<BigFile> = heap
         .into_iter()
@@ -128,6 +135,7 @@ pub fn scan(root: &Path) -> Scan {
         biggest,
         elapsed: start.elapsed(),
         errors,
+        candidates,
     }
 }
 

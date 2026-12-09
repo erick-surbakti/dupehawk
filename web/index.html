@@ -7,7 +7,7 @@
 <style>
   :root {
     --bg: #14161a; --panel: #1c1f25; --line: #2d323b;
-    --text: #e8eaed; --muted: #a3aab5; --accent: #f0a24b;
+    --text: #e8eaed; --muted: #a3aab5; --accent: #f0a24b; --danger: #ff8a80; --ok: #7ddc9a;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text);
@@ -17,15 +17,20 @@
   h1 { font-size: 16px; margin: 0; letter-spacing: .02em; }
   .stats { color: var(--muted); }
   .stats b { color: var(--text); font-weight: 600; }
-  main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 16px 20px; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .tabs { display: flex; gap: 4px; padding: 10px 20px 0; border-bottom: 1px solid var(--line); }
+  .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted);
+    padding: 8px 14px; font: inherit; cursor: pointer; }
+  .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+  main { padding: 16px 20px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; }
+  @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } }
   section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
   h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 10px; }
   nav.crumbs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
   nav.crumbs button { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 2px 4px; font: inherit; border-radius: 4px; }
   nav.crumbs button:last-child { color: var(--text); cursor: default; }
   nav.crumbs span { color: var(--muted); }
-  button:focus-visible, .tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button:focus-visible, .tile:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   #map { position: relative; height: 62vh; min-height: 360px; border-radius: 6px; overflow: hidden; }
   .tile { position: absolute; padding: 6px 8px; overflow: hidden; color: #101215;
     border: 1px solid var(--panel); cursor: pointer; font-size: 12px; line-height: 1.3; }
@@ -34,29 +39,103 @@
   .tile .s { opacity: .85; }
   .tile:hover { filter: brightness(1.12); }
   ol { list-style: none; margin: 0; padding: 0; max-height: 62vh; overflow: auto; }
-  li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line); }
-  li .p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
-  li .z { color: var(--muted); white-space: nowrap; }
-  .err { color: #ff8a80; padding: 20px; }
+  li.f { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+  li.f .p { min-width: 0; word-break: break-all; }
+  li.f .z { color: var(--muted); white-space: nowrap; }
+  .err { color: var(--danger); padding: 20px; }
+  [hidden] { display: none !important; }
+
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+  .bar label { color: var(--muted); }
+  select, input[type=text] { background: var(--bg); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 8px; font: inherit; }
+  input[type=text] { min-width: 220px; }
+  .btn { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+    padding: 7px 12px; font: inherit; cursor: pointer; }
+  .btn:hover { border-color: var(--muted); }
+  .btn.primary { background: var(--accent); color: #14161a; border-color: var(--accent); font-weight: 600; }
+  .btn.danger { background: var(--danger); color: #14161a; border-color: var(--danger); font-weight: 600; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .sticky { position: sticky; top: 0; z-index: 2; background: var(--panel); padding: 10px 0; border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+  .confirm { border: 1px solid var(--danger); border-radius: 6px; padding: 10px; margin-top: 10px; }
+  .grp { border: 1px solid var(--line); border-radius: 6px; margin-bottom: 10px; }
+  .grp header { padding: 8px 10px; border-bottom: 1px solid var(--line); gap: 12px; }
+  .grp header .meta { color: var(--muted); }
+  .row { display: flex; gap: 10px; align-items: flex-start; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .row .path { min-width: 0; flex: 1; word-break: break-all; }
+  .row .tag { white-space: nowrap; font-size: 12px; }
+  .row.del .path { text-decoration: line-through; color: var(--muted); }
+  .row.del .tag { color: var(--danger); }
+  .row.keep .tag { color: var(--ok); }
+  .row .date { color: var(--muted); white-space: nowrap; font-size: 12px; }
+  .result { margin-top: 10px; }
+  .result .bad { color: var(--danger); }
+  .muted { color: var(--muted); }
 </style>
 </head>
 <body>
 <header>
   <h1>DupeHawk</h1>
-  <div class="stats" id="stats">Loadingâ€¦</div>
+  <div class="stats" id="stats">Loading…</div>
 </header>
+<div class="tabs" role="tablist">
+  <button role="tab" id="tab-folders" aria-selected="true" aria-controls="view-folders">Folders</button>
+  <button role="tab" id="tab-dupes" aria-selected="false" aria-controls="view-dupes">Duplicates</button>
+</div>
 <main>
-  <section>
-    <h2>Folder sizes</h2>
-    <nav class="crumbs" id="crumbs" aria-label="Path"></nav>
-    <div id="map" role="list"></div>
-  </section>
-  <section>
-    <h2>Largest files</h2>
-    <ol id="big"></ol>
+  <div id="view-folders" class="cols" role="tabpanel" aria-labelledby="tab-folders">
+    <section>
+      <h2>Folder sizes</h2>
+      <nav class="crumbs" id="crumbs" aria-label="Path"></nav>
+      <div id="map" role="list"></div>
+    </section>
+    <section>
+      <h2>Largest files</h2>
+      <ol id="big"></ol>
+    </section>
+  </div>
+
+  <section id="view-dupes" role="tabpanel" aria-labelledby="tab-dupes" hidden>
+    <div id="d-loading" class="muted" role="status">Starting…</div>
+    <div id="d-main" hidden>
+      <div class="sticky">
+        <div class="bar">
+          <span id="d-summary"></span>
+        </div>
+        <div class="bar">
+          <label for="rule">Rule</label>
+          <select id="rule">
+            <option value="oldest">Keep the oldest</option>
+            <option value="newest">Keep the newest</option>
+            <option value="short">Keep the shortest path</option>
+            <option value="folder">Keep one inside this folder…</option>
+          </select>
+          <input type="text" id="rule-folder" placeholder="e.g. D:\Documents" aria-label="Preferred folder" hidden>
+          <button class="btn" id="apply">Apply to all groups</button>
+          <button class="btn" id="skip">Clear all</button>
+        </div>
+        <div class="bar">
+          <span id="d-plan" class="muted"></span>
+          <button class="btn" id="preview" disabled>Preview (dry run)</button>
+          <button class="btn primary" id="go" disabled>Move to Recycle Bin…</button>
+        </div>
+        <div class="confirm" id="confirm" hidden>
+          <div id="confirm-text"></div>
+          <div class="bar" style="margin:10px 0 0">
+            <button class="btn danger" id="yes">Yes, move them to the Recycle Bin</button>
+            <button class="btn" id="no">Cancel</button>
+          </div>
+        </div>
+        <div class="result" id="result" aria-live="polite"></div>
+      </div>
+      <div id="groups"></div>
+      <button class="btn" id="more" hidden>Show more</button>
+    </div>
   </section>
 </main>
 <script>
+const TOKEN = "__TOKEN__";
 const $ = id => document.getElementById(id);
 const fmt = b => {
   const u = ['B','KB','MB','GB','TB']; let i = 0, v = b;
@@ -69,8 +148,28 @@ const get = async url => {
   if (!r.ok) throw new Error(url + ' ' + r.status);
   return r.json();
 };
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
 
-// Squarified treemap (Bruls, Huizing, van Wijk).
+/* ---------- tabs ---------- */
+let dupesLoaded = false;
+function showTab(name) {
+  const dupes = name === 'dupes';
+  $('tab-folders').setAttribute('aria-selected', String(!dupes));
+  $('tab-dupes').setAttribute('aria-selected', String(dupes));
+  $('view-folders').hidden = dupes;
+  $('view-dupes').hidden = !dupes;
+  if (dupes && !dupesLoaded) { dupesLoaded = true; loadDupes(); }
+  if (!dupes && current) render(current);
+}
+$('tab-folders').onclick = () => showTab('folders');
+$('tab-dupes').onclick = () => showTab('dupes');
+
+/* ---------- treemap (Bruls, Huizing, van Wijk) ---------- */
 function squarify(items, x, y, w, h) {
   const total = items.reduce((a, b) => a + b.size, 0);
   if (!total) return [];
@@ -105,15 +204,10 @@ function squarify(items, x, y, w, h) {
 }
 
 let current = null, root = null;
-
-function color(i, files) {
-  if (files) return 'hsl(215 12% 60%)';
-  return `hsl(${(i * 47 + 20) % 360} 55% 62%)`;
-}
+const color = (i, files) => files ? 'hsl(215 12% 60%)' : `hsl(${(i * 47 + 20) % 360} 55% 62%)`;
 
 function render(view) {
   current = view;
-  const parts = [];
   const sep = view.path.includes('\\') ? '\\' : '/';
   const segs = view.path.split(sep).filter(Boolean);
   const rootSegs = root.split(sep).filter(Boolean);
@@ -121,11 +215,10 @@ function render(view) {
   segs.forEach((s, i) => {
     if (i < rootSegs.length - 1) return;
     const target = (view.path.startsWith(sep) ? sep : '') + segs.slice(0, i + 1).join(sep) + (i === 0 && sep === '\\' ? sep : '');
-    const b = document.createElement('button');
-    b.textContent = s;
+    const b = el('button', '', s);
     if (i === segs.length - 1) b.setAttribute('aria-current', 'page');
     else b.onclick = () => open(target);
-    if (crumbs.children.length) { const sp = document.createElement('span'); sp.textContent = 'â€º'; crumbs.append(sp); }
+    if (crumbs.children.length) crumbs.append(el('span', '', '›'));
     crumbs.append(b);
   });
 
@@ -133,15 +226,13 @@ function render(view) {
   const W = map.clientWidth, H = map.clientHeight;
   const tiles = squarify(view.entries.filter(e => e.size > 0), 0, 0, W, H);
   tiles.forEach((t, i) => {
-    const d = document.createElement('div');
-    d.className = 'tile' + (t.is_dir ? '' : ' files');
+    const d = el('div', 'tile' + (t.is_dir ? '' : ' files'));
     d.setAttribute('role', 'listitem');
     d.style.cssText = `left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px;background:${color(i, !t.is_dir)}`;
     const pct = ((t.size / view.size) * 100).toFixed(1);
-    d.title = `${t.name}\n${fmt(t.size)} (${pct}%) Â· ${num(t.files)} files`;
+    d.title = `${t.name}\n${fmt(t.size)} (${pct}%) · ${num(t.files)} files`;
     if (t.w > 60 && t.h > 34) {
-      d.innerHTML = `<div class="n"></div><div class="s">${fmt(t.size)} Â· ${pct}%</div>`;
-      d.firstChild.textContent = t.name;
+      d.append(el('div', 'n', t.name), el('div', 's', `${fmt(t.size)} · ${pct}%`));
     }
     if (t.is_dir) {
       d.tabIndex = 0;
@@ -153,26 +244,176 @@ function render(view) {
 }
 
 async function open(path) {
-  try {
-    render(await get('/api/dir?path=' + encodeURIComponent(path)));
-  } catch (e) { $('map').innerHTML = '<div class="err">' + e.message + '</div>'; }
+  try { render(await get('/api/dir?path=' + encodeURIComponent(path))); }
+  catch (e) { $('map').replaceChildren(el('div', 'err', e.message)); }
 }
 
+/* ---------- duplicates ---------- */
+let groups = [];        // [{id,size,files:[{path,modified}], keep:int}]  keep -1 = untouched
+let shown = 0;
+const PAGE = 40;
+const dateStr = s => s ? new Date(s * 1000).toISOString().slice(0, 10) : 'unknown';
+
+function applyRule() {
+  const rule = $('rule').value;
+  const pref = $('rule-folder').value.trim().toLowerCase();
+  groups.forEach(g => {
+    const idx = g.files.map((_, i) => i);
+    const byAge = (a, b) => g.files[a].modified - g.files[b].modified || a - b;
+    let pick;
+    if (rule === 'newest') pick = idx.sort((a, b) => byAge(b, a))[0];
+    else if (rule === 'short') pick = idx.sort((a, b) => g.files[a].path.length - g.files[b].path.length || a - b)[0];
+    else if (rule === 'folder' && pref) {
+      const inside = idx.filter(i => g.files[i].path.toLowerCase().startsWith(pref));
+      pick = inside.length ? inside.sort(byAge)[0] : idx.sort(byAge)[0];
+    } else pick = idx.sort(byAge)[0];
+    g.keep = pick;
+  });
+  drawGroups();
+}
+
+function plan() {
+  let files = 0, bytes = 0;
+  groups.forEach(g => { if (g.keep >= 0) { files += g.files.length - 1; bytes += g.size * (g.files.length - 1); } });
+  return { files, bytes };
+}
+
+function updatePlan() {
+  const p = plan();
+  $('d-plan').textContent = p.files
+    ? `${num(p.files)} files selected · ${fmt(p.bytes)} would be freed`
+    : 'Nothing selected. Pick a rule and apply it, or choose which copy to keep.';
+  $('preview').disabled = $('go').disabled = !p.files;
+  $('confirm').hidden = true;
+}
+
+function drawGroup(g) {
+  const box = el('div', 'grp');
+  const head = el('header');
+  head.append(el('strong', '', `${g.files.length} copies · ${fmt(g.size)} each`),
+              el('span', 'meta', `frees ${fmt(g.size * (g.files.length - 1))}`));
+  box.append(head);
+  g.files.forEach((f, i) => {
+    const row = el('label', 'row' + (g.keep < 0 ? '' : (i === g.keep ? ' keep' : ' del')));
+    const r = el('input'); r.type = 'radio'; r.name = 'g' + g.id; r.checked = g.keep === i;
+    r.onchange = () => { g.keep = i; redrawGroup(g, box); updatePlan(); };
+    row.append(r, el('span', 'path', f.path), el('span', 'date', dateStr(f.modified)),
+      el('span', 'tag', g.keep < 0 ? '' : (i === g.keep ? 'keep' : 'Recycle Bin')));
+    box.append(row);
+  });
+  const none = el('label', 'row');
+  const nr = el('input'); nr.type = 'radio'; nr.name = 'g' + g.id; nr.checked = g.keep < 0;
+  nr.onchange = () => { g.keep = -1; redrawGroup(g, box); updatePlan(); };
+  none.append(nr, el('span', 'path muted', 'Keep all (skip this group)'));
+  box.append(none);
+  return box;
+}
+function redrawGroup(g, box) { box.replaceWith(drawGroup(g)); }
+
+function drawGroups() {
+  const host = $('groups'); host.replaceChildren();
+  groups.slice(0, shown).forEach(g => host.append(drawGroup(g)));
+  $('more').hidden = shown >= groups.length;
+  updatePlan();
+}
+
+async function pollProgress() {
+  try {
+    const p = await get('/api/duplicates/progress');
+    const box = $('d-loading');
+    if (p.phase === 1) box.textContent = `Step 1 of 2: quick check of ${num(p.done)} / ${num(p.total)} files`;
+    else if (p.phase === 2) box.textContent = `Step 2 of 2: verifying ${fmt(p.done)} / ${fmt(p.total)}`;
+    else if (p.phase === 0) box.textContent = 'Starting…';
+  } catch (_) { /* the main request reports real errors */ }
+}
+
+async function loadDupes() {
+  const timer = setInterval(pollProgress, 700);
+  try {
+    const d = await get('/api/duplicates');
+    clearInterval(timer);
+    groups = d.groups.map(g => ({ ...g, keep: -1 }));
+    shown = Math.min(PAGE, groups.length);
+    $('d-loading').hidden = true; $('d-main').hidden = false;
+    if (!d.total_groups) { $('d-summary').textContent = 'No duplicates found. Nice and tidy.'; $('d-main').querySelectorAll('.bar:not(:first-child)').forEach(b => b.hidden = true); return; }
+    $('d-summary').innerHTML = '';
+    const b = (t) => { const x = document.createElement('b'); x.textContent = t; return x; };
+    $('d-summary').append(b(num(d.total_groups)), ' groups · ', b(num(d.duplicate_files)),
+      ' extra copies · ', b(fmt(d.reclaimable)), ' reclaimable', ` · found in ${(d.elapsed_ms / 1000).toFixed(2)}s`);
+    if (d.shown_groups < d.total_groups) $('d-summary').append(` (showing the ${num(d.shown_groups)} biggest groups)`);
+    drawGroups();
+  } catch (e) { clearInterval(timer); $('d-loading').className = 'err'; $('d-loading').textContent = 'Failed: ' + e.message; }
+}
+
+function payload() {
+  return groups.filter(g => g.keep >= 0).map(g => ({
+    group: g.id,
+    keep: g.files[g.keep].path,
+    remove: g.files.filter((_, i) => i !== g.keep).map(f => f.path),
+  }));
+}
+
+async function send(dry) {
+  const res = $('result'); res.replaceChildren(el('span', 'muted', dry ? 'Checking files…' : 'Moving files…'));
+  $('confirm').hidden = true;
+  try {
+    const r = await fetch('/api/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-dupehawk-token': TOKEN },
+      body: JSON.stringify({ dry_run: dry, items: payload() }),
+    });
+    if (!r.ok) throw new Error(await r.text());
+    const out = await r.json();
+    res.replaceChildren();
+    res.append(el('div', '', `${dry ? 'Dry run: ' : ''}${num(out.removed)} files ${dry ? 'would be moved' : 'moved'} to the Recycle Bin, ${fmt(out.freed)} ${dry ? 'would be freed' : 'freed'}.`));
+    const bad = out.outcomes.filter(o => !o.ok);
+    if (bad.length) {
+      const ul = el('ul', 'bad');
+      bad.slice(0, 20).forEach(o => ul.append(el('li', '', `${o.path}: ${o.message}`)));
+      res.append(el('div', 'bad', `${num(bad.length)} files were skipped:`), ul);
+    }
+    if (!dry) {
+      const gone = new Set(out.outcomes.filter(o => o.ok).map(o => o.path));
+      groups.forEach(g => { g.files = g.files.filter(f => !gone.has(f.path)); g.keep = g.files.length > 1 ? g.keep : -1; });
+      groups.forEach(g => { if (g.keep >= g.files.length) g.keep = -1; });
+      groups = groups.filter(g => g.files.length > 1);
+      shown = Math.min(Math.max(shown, PAGE), groups.length);
+      drawGroups();
+    }
+  } catch (e) { res.replaceChildren(el('div', 'bad', 'Request failed: ' + e.message)); }
+}
+
+$('rule').onchange = () => { $('rule-folder').hidden = $('rule').value !== 'folder'; };
+$('apply').onclick = applyRule;
+$('skip').onclick = () => { groups.forEach(g => g.keep = -1); drawGroups(); };
+$('more').onclick = () => { shown = Math.min(shown + PAGE, groups.length); drawGroups(); };
+$('preview').onclick = () => send(true);
+$('go').onclick = () => {
+  const p = plan();
+  $('confirm-text').textContent = `Move ${num(p.files)} files (${fmt(p.bytes)}) to the Recycle Bin? One copy in every group stays where it is.`;
+  $('confirm').hidden = false;
+};
+$('no').onclick = () => { $('confirm').hidden = true; };
+$('yes').onclick = () => send(false);
+
+/* ---------- boot ---------- */
 (async () => {
   try {
     const s = await get('/api/summary');
     root = s.root;
-    $('stats').innerHTML = `<b>${fmt(s.size)}</b> in <b>${num(s.files)}</b> files, <b>${num(s.dirs)}</b> folders Â· scanned in <b>${(s.elapsed_ms / 1000).toFixed(2)}s</b>` + (s.errors ? ` Â· ${num(s.errors)} unreadable` : '');
+    $('stats').replaceChildren();
+    const b = t => { const x = document.createElement('b'); x.textContent = t; return x; };
+    $('stats').append(b(fmt(s.size)), ' in ', b(num(s.files)), ' files, ', b(num(s.dirs)), ' folders · scanned in ',
+      b((s.elapsed_ms / 1000).toFixed(2) + 's'), s.errors ? ` · ${num(s.errors)} unreadable` : '');
     const big = $('big');
     s.biggest.forEach(f => {
-      const li = document.createElement('li');
-      li.innerHTML = '<span class="p"></span><span class="z"></span>';
-      li.firstChild.textContent = f.path; li.firstChild.title = f.path;
-      li.lastChild.textContent = fmt(f.size);
+      const li = el('li', 'f');
+      const p = el('span', 'p', f.path); p.title = f.path;
+      li.append(p, el('span', 'z', fmt(f.size)));
       big.append(li);
     });
     await open(root);
-    addEventListener('resize', () => current && render(current));
+    addEventListener('resize', () => { if (current && !$('view-folders').hidden) render(current); });
   } catch (e) { $('stats').textContent = 'Failed to load: ' + e.message; }
 })();
 </script>
